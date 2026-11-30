@@ -14,7 +14,11 @@ logger = logging.getLogger(__name__)
 
 
 def email_spreadsheet(spreadsheet, recipients):
-    """Send the spreadsheet to each recipient as a separate email over one SMTP session."""
+    """Email each recipient over one SMTP session.
+
+    With a spreadsheet, it is attached; with spreadsheet=None, the email just
+    says no duplicates were found.
+    """
     from_address = os.environ.get("FROM_ALERT_EMAIL")
     from_password = os.environ.get("FROM_ALERT_PWD")
 
@@ -36,18 +40,22 @@ def email_spreadsheet(spreadsheet, recipients):
             msg["Subject"] = (
                 f"Duplicate Drip Subscribers report for {today.month}/{today.day}"
             )
-            msg.set_content(
-                "Here's the report on duplicate subscribers in Drip "
-                "that correspond to the same email address."
-            )
-
             if attachment_data:
+                msg.set_content(
+                    "Here's the report on duplicate subscribers in Drip "
+                    "that correspond to the same email address."
+                )
                 maintype, subtype = XLSX_MIME
                 msg.add_attachment(
                     attachment_data,
                     maintype=maintype,
                     subtype=subtype,
                     filename=os.path.basename(spreadsheet),
+                )
+            else:
+                msg.set_content(
+                    "No duplicate subscribers were found in Drip this week, "
+                    "so there's nothing to merge."
                 )
 
             smtp.send_message(msg)

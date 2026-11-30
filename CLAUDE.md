@@ -27,9 +27,9 @@ Optional: set `DRY_RUN=1` to run the full pipeline (fetch + spreadsheet) but ski
 
 Pipeline flow (`main.py`):
 1. **drip.py** — `DripEmailUtil` fetches all subscriber emails from the Drip API using a bounded thread pool (`ThreadPoolExecutor`) over paginated requests. Each page gets up to `MAX_ATTEMPTS` tries on timeouts, connection errors, 429 and 5xx (exponential backoff with jitter, honouring `Retry-After`); 4xx errors are not retried. Pages that still fail get one sequential second pass after `RETRY_PASS_DELAY`; only then does the run raise
-2. **find_dupes.py** — `normalize_email()` lowercases, strips `+` aliases, and strips dots for Gmail domains only (where dots are insignificant); `find_duplicates()` groups emails by normalized form in O(n) and returns `(normalized, [variants])` groups, skipping unparseable addresses
-3. **save_excel.py** — Writes one row per duplicate group to an Excel file via openpyxl
-4. **send_email.py** — Emails the spreadsheet to each recipient over a single Gmail SMTP session
+2. **find_dupes.py** — `normalize_email()` lowercases, strips `+` aliases, maps `googlemail.com` to `gmail.com`, and strips dots for Gmail only (where dots are insignificant); `find_duplicates()` first drops exact repeats (Drip's offset pagination can return the same subscriber twice if the list shifts mid-fetch), then groups emails by normalized form in O(n) and returns `(normalized, [variants])` groups, skipping unparseable addresses
+3. **save_excel.py** — Writes one row per duplicate group to an Excel file via openpyxl, forcing every cell to text so an address starting with `=` is never stored as a formula. Only called when there is at least one group
+4. **send_email.py** — Emails each recipient over a single Gmail SMTP session: the spreadsheet attached, or, when nothing was found, a short "no duplicates" note with no attachment
 
 `main.py` configures logging once at startup (`log_utils.configure_logging()`: `%(asctime)s - %(levelname)s - %(message)s` to stderr, which cron appends to `cron.log`), validates all required environment variables up front, and creates `files/` if missing. Any failure is logged at ERROR (with a traceback via `logger.exception`) and exits 1. Modules log via `logging.getLogger(__name__)`, not `print()`. This repo is public: never log full email addresses — log counts or `log_utils.mask_email()`. Output spreadsheets are saved to `files/` with date-stamped names.
 

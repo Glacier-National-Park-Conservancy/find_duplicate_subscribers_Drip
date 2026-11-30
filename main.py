@@ -45,14 +45,18 @@ def run():
     results = find_duplicates(email_list)
     logger.info("Found %d duplicate group(s)", len(results))
 
-    os.makedirs("files", exist_ok=True)
-    spreadsheet_name = f"files/duplicate_emails_{datetime.now().astimezone().strftime('%-m_%-d_%y')}.xlsx"
-    save_excel(results, spreadsheet_name)
+    # With nothing found there is nothing to merge: send a short "none found"
+    # note (so it's clear the job ran) instead of an empty spreadsheet.
+    spreadsheet_name = None
+    if results:
+        os.makedirs("files", exist_ok=True)
+        spreadsheet_name = f"files/duplicate_emails_{datetime.now().astimezone().strftime('%-m_%-d_%y')}.xlsx"
+        save_excel(results, spreadsheet_name)
 
     if os.environ.get("DRY_RUN"):
         logger.info(
             "DRY_RUN set: skipping email send. Would have sent %s to %d recipient(s)",
-            spreadsheet_name,
+            spreadsheet_name or "a no-duplicates note",
             len(recipients),
         )
     else:
