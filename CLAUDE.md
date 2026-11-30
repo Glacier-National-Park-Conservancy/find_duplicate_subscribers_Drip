@@ -26,7 +26,7 @@ Optional: set `DRY_RUN=1` to run the full pipeline (fetch + spreadsheet) but ski
 ## Architecture
 
 Pipeline flow (`main.py`):
-1. **drip.py** — `DripEmailUtil` fetches all subscriber emails from the Drip API using a bounded thread pool (`ThreadPoolExecutor`) over paginated requests
+1. **drip.py** — `DripEmailUtil` fetches all subscriber emails from the Drip API using a bounded thread pool (`ThreadPoolExecutor`) over paginated requests. Each page gets up to `MAX_ATTEMPTS` tries on timeouts, connection errors, 429 and 5xx (exponential backoff with jitter, honouring `Retry-After`); 4xx errors are not retried. Pages that still fail get one sequential second pass after `RETRY_PASS_DELAY`; only then does the run raise
 2. **find_dupes.py** — `normalize_email()` lowercases, strips `+` aliases, and strips dots for Gmail domains only (where dots are insignificant); `find_duplicates()` groups emails by normalized form in O(n) and returns `(normalized, [variants])` groups, skipping unparseable addresses
 3. **save_excel.py** — Writes one row per duplicate group to an Excel file via openpyxl
 4. **send_email.py** — Emails the spreadsheet to each recipient over a single Gmail SMTP session
