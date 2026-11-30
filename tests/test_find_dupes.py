@@ -16,7 +16,7 @@ class TestNormalizeEmail:
         assert normalize_email("j.oh.n@gmail.com") == "john@gmail.com"
 
     def test_strips_dots_for_googlemail(self):
-        assert normalize_email("j.ohn@googlemail.com") == "john@googlemail.com"
+        assert normalize_email("j.ohn@googlemail.com") == "john@gmail.com"
 
     def test_keeps_dots_for_other_domains(self):
         assert normalize_email("jo.hn@somecompany.com") == "jo.hn@somecompany.com"
@@ -102,3 +102,37 @@ class TestSaveExcel:
             ("Normalized Email", "Duplicate Subscribers"),
             ("john@gmail.com", "j.ohn@gmail.com, john+x@gmail.com"),
         ]
+
+
+class TestAccuracyFixes:
+    """Repeats from list drift, googlemail aliases, and formula-looking cells."""
+
+    def test_exact_repeat_is_not_a_duplicate(self):
+        # Fetched twice because Drip's list shifted mid-fetch: one person, not two.
+        assert find_duplicates(["a@example.com", "a@example.com"]) == []
+
+    def test_exact_repeat_does_not_pad_a_real_group(self):
+        emails = ["john@gmail.com", "j.ohn@gmail.com", "john@gmail.com"]
+        assert find_duplicates(emails) == [
+            ("john@gmail.com", ["john@gmail.com", "j.ohn@gmail.com"]),
+        ]
+
+    def test_googlemail_groups_with_gmail(self):
+        emails = ["john@gmail.com", "jo.hn@googlemail.com"]
+        assert find_duplicates(emails) == [
+            ("john@gmail.com", ["john@gmail.com", "jo.hn@googlemail.com"]),
+        ]
+
+    def test_formula_like_address_is_saved_as_text(self, tmp_path):
+        from openpyxl import load_workbook
+
+        from save_excel import save_excel
+
+        out = tmp_path / "report.xlsx"
+        save_excel(
+            [("=1+1@example.com", ["=1+1@example.com", "=1+1+x@example.com"])], out
+        )
+
+        cell = load_workbook(out).active["A2"]
+        assert cell.data_type == "s"
+        assert cell.value == "=1+1@example.com"
